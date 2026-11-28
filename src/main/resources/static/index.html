@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StreamFlix AI — Descubre tu próxima película</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body{font-family:"DM Sans",sans-serif;background:#080b12;color:#f3f4f6}
+    h1,h2,h3,.brand{font-family:"Space Grotesk",sans-serif}
+    .panel{background:linear-gradient(145deg,rgba(24,30,44,.94),rgba(14,18,28,.96));border:1px solid rgba(148,163,184,.13)}
+    .tab.active{color:#fff;background:#e11d48}
+    .movie-card{background:linear-gradient(145deg,#171d2b,#10141e);border:1px solid rgba(148,163,184,.14)}
+    .tree-node{border-left:2px solid #e11d48;margin-left:1rem;padding:0 0 1rem 1rem}
+    .scrollbar::-webkit-scrollbar{width:7px}.scrollbar::-webkit-scrollbar-thumb{background:#374151;border-radius:8px}
+    .poster-skeleton{background:linear-gradient(110deg,#151a24 8%,#252d3b 18%,#151a24 33%);background-size:200% 100%;animation:poster-shimmer 1.4s linear infinite}
+    @keyframes poster-shimmer{to{background-position-x:-200%}}
+    .poster-card:hover .poster-actions{opacity:1;transform:translateY(0)}
+    .poster-card:hover .poster-image{transform:scale(1.05)}
+  </style>
+</head>
+<body>
+  <header class="border-b border-white/10 bg-[#0b0e16]/90">
+    <div class="mx-auto flex max-w-7xl items-center justify-between px-5 py-5">
+      <a class="brand flex items-center gap-3 text-xl font-bold tracking-tight" href="/">
+        <span class="grid h-10 w-10 place-items-center rounded-xl bg-rose-600 text-lg">S</span>
+        <span>StreamFlix <span class="text-rose-500">AI</span></span>
+      </a>
+      <div class="hidden text-right sm:block"><p class="text-xs uppercase tracking-[.25em] text-slate-500">MovieLens intelligence</p><p class="text-sm text-slate-300">Descubre lo que te va a encantar</p></div>
+    </div>
+  </header>
+  <main class="mx-auto max-w-7xl px-5 py-8">
+    <section class="mb-8 grid gap-5 lg:grid-cols-[1.4fr_.6fr]">
+      <div class="panel rounded-3xl p-7 md:p-9">
+        <p class="mb-3 text-xs font-bold uppercase tracking-[.28em] text-rose-400">Recomendación personalizada</p>
+        <h1 class="max-w-3xl text-3xl font-bold leading-tight md:text-5xl">Tu próxima película favorita, <span class="text-rose-500">descubierta por IA.</span></h1>
+        <p class="mt-4 max-w-2xl text-sm leading-6 text-slate-400">Comparamos inteligencia híbrida, contenido y vecinos colaborativos frente al ranking tradicional.</p>
+      </div>
+      <div class="panel flex flex-col justify-center rounded-3xl p-6">
+        <label for="userSelect" class="mb-2 text-sm font-semibold text-slate-300">Perfil MovieLens</label>
+        <select id="userSelect" class="rounded-xl border border-white/10 bg-[#0b0e16] px-4 py-3 text-white outline-none focus:border-rose-500"></select>
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <p id="userMeta" class="text-xs text-slate-500">Cargando usuarios…</p>
+          <button id="openOnboarding" class="rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-rose-500">+ Crear Usuario Nuevo</button>
+        </div>
+        <span id="modeBadge" class="mt-3 hidden w-fit rounded-full bg-sky-400/10 px-3 py-1 text-xs font-semibold text-sky-300"></span>
+      </div>
+    </section>
+
+    <nav class="mb-6 flex flex-wrap gap-2">
+      <button class="tab active rounded-xl px-4 py-3 text-sm font-semibold text-slate-400 transition" data-tab="recommendations">✦ Recomendaciones</button>
+      <button class="tab rounded-xl px-4 py-3 text-sm font-semibold text-slate-400 transition" data-tab="catalog">🍿 Catálogo Completo</button>
+      <button class="tab rounded-xl px-4 py-3 text-sm font-semibold text-slate-400 transition" data-tab="tree">⌘ Árbol recursivo</button>
+      <button class="tab rounded-xl px-4 py-3 text-sm font-semibold text-slate-400 transition" data-tab="dashboard">▥ Métricas & factibilidad</button>
+    </nav>
+
+    <section id="recommendations" class="tab-panel">
+      <section id="featuredHero" class="relative mb-9 flex min-h-[410px] items-end overflow-hidden rounded-3xl bg-gradient-to-br from-slate-800 to-slate-950 md:min-h-[500px]">
+        <div id="heroSkeleton" class="absolute inset-0 poster-skeleton"></div>
+        <div class="absolute inset-0 bg-gradient-to-r from-[#080b12] via-[#080b12]/70 to-transparent"></div>
+        <div class="absolute inset-0 bg-gradient-to-t from-[#080b12] via-transparent to-black/10"></div>
+        <div class="relative z-10 max-w-2xl p-7 md:p-12"><p class="text-xs font-bold uppercase tracking-[.25em] text-rose-300">Tu próxima gran historia · StreamFlix AI</p><h1 id="heroTitle" class="mt-4 text-4xl font-bold md:text-6xl">Cargando tu película destacada…</h1><div id="heroGenres" class="mt-4 flex flex-wrap gap-2"></div><p id="heroOverview" class="mt-4 line-clamp-3 max-w-xl text-sm leading-6 text-slate-300"></p><div class="mt-6 flex flex-wrap items-center gap-3"><span id="heroMatch" class="rounded-full bg-rose-600 px-4 py-2 text-sm font-bold">IA · --%</span><button id="heroExplain" class="rounded-xl bg-white/10 px-4 py-3 text-sm font-semibold backdrop-blur transition hover:bg-white/20">Ver explicación del árbol IA</button><button id="heroRate" class="rounded-xl bg-rose-600 px-4 py-3 text-sm font-bold transition hover:bg-rose-500">Calificar ahora</button></div><p id="heroYear" class="mt-4 text-xs text-slate-400"></p></div>
+      </section>
+      <div id="recommendationError" class="mb-4 hidden rounded-xl border border-rose-500/30 bg-rose-950/30 p-4 text-sm text-rose-300"></div>
+      <div id="recommendationRows" class="space-y-9"></div>
+      <div id="history" class="hidden"></div>
+    </section>
+
+    <section id="catalog" class="tab-panel hidden">
+      <div class="mb-6 flex flex-wrap items-center justify-between gap-4"><div><p class="text-xs font-bold uppercase tracking-[.22em] text-rose-400">Explora el universo StreamFlix</p><h2 class="mt-2 text-3xl font-bold">Catálogo completo</h2></div><input id="catalogSearch" class="w-full max-w-sm rounded-xl border border-white/10 bg-[#111621] px-4 py-3 text-sm outline-none focus:border-rose-500" placeholder="Buscar película por título…"></div>
+      <div id="catalogGenreChips" class="scrollbar mb-7 flex gap-2 overflow-x-auto pb-2"></div>
+      <div id="catalogCarousels" class="space-y-9"></div>
+      <div id="catalogSearchResults" class="hidden"><div class="mb-4 flex items-center justify-between"><h3 id="catalogResultsTitle" class="text-xl font-bold"></h3><span id="catalogResultCount" class="text-xs text-slate-500"></span></div><div id="catalogGrid" class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"></div><button id="catalogLoadMore" class="mx-auto mt-8 block rounded-xl border border-white/15 px-6 py-3 text-sm font-semibold hover:border-rose-500 hover:text-rose-300">Cargar más</button></div>
+      <p id="catalogError" class="hidden mt-5 text-sm text-rose-300"></p>
+    </section>
+
+    <section id="tree" class="tab-panel hidden">
+      <div class="panel rounded-3xl p-6 md:p-8">
+        <div class="grid gap-5 md:grid-cols-[1fr_auto] md:items-end">
+          <div><p class="text-xs font-bold uppercase tracking-[.22em] text-rose-400">Exploración sin ciclos · profundidad 3</p><h2 class="mt-2 text-2xl font-bold">Árbol de películas relacionadas</h2><p class="mt-2 text-sm text-slate-400">Cada rama continúa con las películas de mayor similitud de géneros y etiquetas.</p></div>
+          <div class="flex gap-2"><input id="movieSearch" class="min-w-0 rounded-xl border border-white/10 bg-[#0b0e16] px-3 py-3 text-sm outline-none focus:border-rose-500" placeholder="Buscar película"><button id="movieSearchButton" class="rounded-xl bg-rose-600 px-4 py-3 text-sm font-semibold hover:bg-rose-500">Buscar</button></div>
+        </div>
+        <select id="movieSelect" class="mt-5 w-full rounded-xl border border-white/10 bg-[#0b0e16] px-4 py-3 text-sm text-white"></select>
+        <div id="chainRoot" class="mt-7 text-sm text-slate-400">Elige una película para explorar sus recomendaciones relacionadas.</div>
+      </div>
+    </section>
+
+    <section id="dashboard" class="tab-panel hidden">
+      <div id="metricCards" class="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"></div>
+      <div class="grid gap-5 xl:grid-cols-2">
+        <div class="panel rounded-2xl p-5"><h2 class="mb-4 text-lg font-bold">Baseline vs IA</h2><canvas id="qualityChart" height="180"></canvas></div>
+        <div class="panel rounded-2xl p-5"><h2 class="mb-4 text-lg font-bold">Importancia del árbol</h2><canvas id="featureChart" height="180"></canvas></div>
+        <div class="panel rounded-2xl p-5"><h2 class="mb-4 text-lg font-bold">Promedio de valoración por género</h2><canvas id="genreChart" height="200"></canvas></div>
+        <div class="panel rounded-2xl p-5">
+          <div class="mb-5 flex items-start justify-between"><div><h2 class="text-lg font-bold">Factibilidad · satisfacción</h2><p class="mt-1 text-xs text-slate-500">Comparte tu experiencia; el resumen se actualiza al instante.</p></div><span id="feedbackAverage" class="rounded-full bg-rose-500/10 px-3 py-1 text-sm font-bold text-rose-300">—</span></div>
+          <form id="feedbackForm" class="space-y-3"><label class="block text-xs font-semibold text-slate-400" for="feedbackScore">Puntuación</label><select id="feedbackScore" class="w-full rounded-xl border border-white/10 bg-[#0b0e16] px-3 py-3 text-sm"><option value="5">5 — Excelente</option><option value="4">4 — Muy buena</option><option value="3">3 — Buena</option><option value="2">2 — Mejorable</option><option value="1">1 — Mala</option></select><textarea id="feedbackComment" maxlength="1000" rows="3" placeholder="Comentario opcional" class="w-full rounded-xl border border-white/10 bg-[#0b0e16] px-3 py-3 text-sm outline-none focus:border-rose-500"></textarea><button class="w-full rounded-xl bg-rose-600 px-4 py-3 text-sm font-bold hover:bg-rose-500">Enviar encuesta</button><p id="feedbackStatus" class="text-xs text-slate-400"></p></form>
+        </div>
+      </div>
+    </section>
+    <footer class="mt-12 border-t border-white/10 py-6 text-center text-xs text-slate-600">StreamFlix AI · MovieLens · Recomendaciones Java puro</footer>
+  </main>
+  <div id="onboardingModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="panel scrollbar max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-3xl p-5 md:p-7">
+      <div class="mb-6 flex items-start justify-between gap-4">
+        <div><p class="text-xs font-bold uppercase tracking-[.22em] text-rose-400">Personaliza StreamFlix AI</p><h2 class="mt-2 text-2xl font-bold">Nuevo perfil</h2><p id="onboardingStepLabel" class="mt-1 text-sm text-slate-400">Paso 1 de 2 · Géneros favoritos</p></div>
+        <button id="closeOnboarding" class="rounded-lg px-3 py-2 text-slate-400 hover:bg-white/5 hover:text-white" aria-label="Cerrar">✕</button>
+      </div>
+      <section id="onboardingStep1">
+        <label for="newUserName" class="mb-2 block text-sm font-semibold text-slate-300">¿Cómo te llamamos?</label>
+        <input id="newUserName" maxlength="60" class="mb-6 w-full rounded-xl border border-white/10 bg-[#0b0e16] px-4 py-3 outline-none focus:border-rose-500" placeholder="Tu nombre">
+        <div class="mb-2 flex items-center justify-between"><label class="text-sm font-semibold text-slate-300">Elige de 1 a 4 géneros favoritos</label><span id="genreSelectionCount" class="text-xs text-slate-500">0 / 4</span></div>
+        <div id="onboardingGenres" class="flex flex-wrap gap-2"></div>
+        <p id="onboardingError1" class="mt-3 hidden text-sm text-rose-300"></p>
+        <div class="mt-7 flex justify-end"><button id="toOnboardingStep2" class="rounded-xl bg-rose-600 px-5 py-3 text-sm font-bold hover:bg-rose-500">Continuar →</button></div>
+      </section>
+      <section id="onboardingStep2" class="hidden">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-semibold">Califica algunas películas</h3><p class="mt-1 text-xs text-slate-500">Opcional · una valoración acelera la personalización.</p></div><input id="onboardingMovieSearch" class="rounded-xl border border-white/10 bg-[#0b0e16] px-3 py-2.5 text-sm outline-none focus:border-rose-500" placeholder="Buscar por título"></div>
+        <div id="onboardingMovieList" class="grid gap-3 sm:grid-cols-2"></div>
+        <p id="onboardingError2" class="mt-3 hidden text-sm text-rose-300"></p>
+        <div class="mt-6 flex flex-wrap justify-between gap-3"><button id="backOnboardingStep1" class="rounded-xl border border-white/10 px-4 py-3 text-sm font-semibold text-slate-300 hover:bg-white/5">← Atrás</button><button id="saveOnboarding" class="rounded-xl bg-rose-600 px-5 py-3 text-sm font-bold hover:bg-rose-500">Crear perfil y ver recomendaciones</button></div>
+      </section>
+    </div>
+  </div>
+  <div id="movieDetailModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/80 p-3 backdrop-blur-sm md:p-6">
+    <article class="scrollbar max-h-[94vh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-white/10 bg-[#0e121c] shadow-2xl">
+      <div id="detailBackdrop" class="relative min-h-[230px] bg-gradient-to-br from-slate-800 to-slate-950 bg-cover bg-center md:min-h-[340px]"><div class="absolute inset-0 bg-gradient-to-t from-[#0e121c] via-black/20 to-black/20"></div><button id="closeMovieDetail" class="absolute right-4 top-4 z-10 rounded-full bg-black/50 px-3 py-2 text-white hover:bg-black/80" aria-label="Cerrar">✕</button></div>
+      <div class="relative -mt-24 grid gap-6 px-5 pb-7 md:-mt-32 md:grid-cols-[190px_1fr] md:px-8">
+        <div id="detailPoster" class="relative aspect-[2/3] overflow-hidden rounded-xl border border-white/10 bg-gradient-to-br from-rose-950 via-slate-800 to-slate-950 shadow-xl"><span id="detailPosterFallback" class="absolute inset-0 flex items-end p-4 text-lg font-bold"></span></div>
+        <div class="pt-4 md:pt-28"><div id="detailGenres" class="flex flex-wrap gap-2"></div><h2 id="detailTitle" class="mt-3 text-3xl font-bold md:text-4xl"></h2><p id="detailMeta" class="mt-2 text-sm text-slate-400"></p><p id="detailOverview" class="mt-5 whitespace-pre-line text-sm leading-7 text-slate-300"></p><div id="detailLinks" class="mt-5 flex gap-4"></div><div class="mt-6"><p class="mb-2 text-sm font-semibold">Tu valoración</p><div id="detailRatingStars" class="flex gap-2"></div><p id="detailRatingStatus" class="mt-2 text-xs text-slate-500"></p></div><div id="detailExplanation" class="mt-5 hidden rounded-xl border border-white/10 bg-white/[.03] p-4"><p class="text-xs font-bold uppercase tracking-wider text-rose-300">Ruta del árbol de decisión</p><p id="detailExplanationText" class="mt-2 text-sm leading-6 text-slate-300"></p></div><button id="detailTreeButton" class="mt-6 rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold hover:border-rose-500 hover:text-rose-300">Explorar árbol recursivo de similares</button></div>
+      </div>
+    </article>
+  </div>
+<script>
+  const $ = (selector) => document.querySelector(selector);
+  const api = async (url, options) => {
+    const response = await fetch(url, options);
+    if (!response.ok) throw new Error((await response.text()) || `HTTP ${response.status}`);
+    return response.json();
+  };
+  const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+  const scorePct = score => `${Math.round((Number(score) || 0) * 100)}%`;
+  function rememberMovies(movies) {
+    movies.forEach(movie => movieCache.set(Number(movie.movieId), movie));
+  }
+  function posterCard(movie, index, match = null, badgeLabel = "Match IA") {
+    const id = Number(movie.movieId);
+    movieCache.set(id, movie);
+    const isAiMatch = badgeLabel === "Match IA";
+    const badge = match == null ? "" : `<span class="absolute left-2 top-2 z-10 rounded-full ${isAiMatch ? "bg-rose-600/95" : "border border-white/20 bg-slate-950/85"} px-2 py-1 text-[10px] font-bold">${isAiMatch ? `${scorePct(match)} Match IA` : `Ranking · ${scorePct(match)}`}</span>`;
+    const meta = movie.year ? `<span>${escapeHtml(movie.year)}</span>` : "";
+    return `<article class="poster-card group relative w-[145px] shrink-0 cursor-pointer overflow-hidden rounded-xl border border-white/10 bg-[#151a24] shadow-lg transition duration-300 hover:z-10 hover:scale-105 sm:w-[170px]" data-movie-id="${id}" tabindex="0" role="button" aria-label="Ver detalles de ${escapeHtml(movie.title)}"><div class="relative aspect-[2/3] overflow-hidden"><div class="poster-skeleton absolute inset-0"></div><div class="poster-fallback absolute inset-0 z-10 flex items-end bg-gradient-to-br from-rose-950 via-slate-800 to-[#080b12] p-3"><span class="poster-fallback-title line-clamp-4 text-sm font-bold">${escapeHtml(movie.title)}</span></div><img class="poster-image absolute inset-0 z-20 h-full w-full object-cover opacity-0 transition duration-500" alt="Póster de ${escapeHtml(movie.title)}" loading="lazy">${badge}<div class="poster-actions absolute inset-x-0 bottom-0 z-30 flex translate-y-2 items-center justify-center gap-2 bg-gradient-to-t from-black/95 via-black/75 to-transparent px-2 pb-3 pt-10 opacity-0 transition duration-200"><button class="poster-rate rounded-full bg-rose-600 px-2.5 py-2 text-xs font-bold hover:bg-rose-500" data-movie-id="${id}" data-rating="5" title="Calificar con 5 estrellas">★ 5</button><span class="rounded-full bg-white/15 px-2.5 py-2 text-xs font-bold backdrop-blur">Ver detalles</span></div></div><div class="p-2.5"><p class="line-clamp-1 text-xs font-semibold">${escapeHtml(movie.title)}</p><div class="mt-1 flex items-center justify-between text-[10px] text-slate-500">${meta}<span>${movie.averageRating ? `★ ${Number(movie.averageRating).toFixed(1)}` : ""}</span></div></div></article>`;
+  }
+  function registerPosterCards(container) {
+    container.querySelectorAll(".poster-card").forEach(card => posterObserver.observe(card));
+  }
+  async function loadPoster(card) {
+    const id = Number(card.dataset.movieId), image = card.querySelector(".poster-image");
+    try {
+      let details = tmdbCache.get(id);
+      if (!details) {
+        if (!movieRequests.has(id)) movieRequests.set(id, api(`/api/movies/${id}/tmdb`).finally(() => movieRequests.delete(id)));
+        details = await movieRequests.get(id);
+        tmdbCache.set(id, details);
+      }
+      if (details.posterPath && image && card.isConnected) {
+        image.onload = () => {
+          image.classList.remove("opacity-0");
+          image.classList.add("opacity-100");
+          card.querySelector(".poster-fallback").classList.add("hidden");
+          card.querySelector(".poster-skeleton")?.classList.add("hidden");
+        };
+        image.onerror = () => {
+          image.removeAttribute("src");
+          card.querySelector(".poster-skeleton")?.classList.add("hidden");
+        };
+        image.src = details.posterPath;
+      } else if (card.isConnected) {
+        card.querySelector(".poster-skeleton")?.classList.add("hidden");
+      }
+    } catch (error) {
+      if (card.isConnected) {
+        card.title = `Póster no disponible: ${error.message}`;
+        card.querySelector(".poster-skeleton")?.classList.add("hidden");
+      }
+    }
+  }
+  function renderCarouselRow(title, movies, key, badgeLabel = "Match IA") {
+    if (!movies || movies.length === 0) return "";
+    const cards = movies.map((movie,index) => posterCard(movie,index,movie.score,badgeLabel)).join("");
+    return `<section class="poster-row"><div class="mb-3 flex items-center justify-between gap-3"><h2 class="text-lg font-bold md:text-xl">${escapeHtml(title)}</h2><div class="flex gap-2"><button class="carousel-arrow rounded-full border border-white/15 px-3 py-1.5 text-sm hover:border-rose-500" data-direction="-1" data-target="${key}" aria-label="Desplazar a la izquierda">‹</button><button class="carousel-arrow rounded-full border border-white/15 px-3 py-1.5 text-sm hover:border-rose-500" data-direction="1" data-target="${key}" aria-label="Desplazar a la derecha">›</button></div></div><div id="${key}" class="scrollbar flex gap-3 overflow-x-auto scroll-smooth py-2">${cards}</div></section>`;
+  }
+  function updateHero(movie) {
+    const hero = $("#featuredHero");
+    $("#heroSkeleton").classList.add("hidden");
+    if (!movie) {
+      $("#heroTitle").textContent = "Descubre nuevas películas";
+      $("#heroOverview").textContent = "Elige un perfil para recibir recomendaciones personalizadas.";
+      $("#heroMatch").textContent = "IA · --%";
+      $("#heroExplain").classList.add("hidden");
+      $("#heroRate").classList.add("hidden");
+      return;
+    }
+    currentMovie = movie;
+    $("#heroTitle").textContent = movie.title;
+    $("#heroGenres").innerHTML = (movie.genres || []).slice(0,5).map(genre=>`<span class="rounded-full border border-white/15 bg-black/20 px-3 py-1 text-xs backdrop-blur">${escapeHtml(genre)}</span>`).join("");
+    $("#heroOverview").textContent = movie.overview || "Una película seleccionada para ti por StreamFlix AI.";
+    $("#heroMatch").textContent = `IA · ${scorePct(movie.score)}`;
+    $("#heroYear").textContent = `${movie.year || ""}${movie.runtime ? ` · ${movie.runtime} min` : ""}`;
+    $("#heroExplain").classList.remove("hidden");
+    $("#heroRate").classList.remove("hidden");
+    $("#heroExplain").dataset.movieId = movie.movieId;
+    $("#heroExplain").dataset.explanation = movie.explanation || "";
+    $("#heroRate").dataset.movieId = movie.movieId;
+    $("#heroRate").dataset.rating = "5";
+    hero.style.backgroundImage = movie.backdropPath
+      ? `linear-gradient(90deg,rgba(8,11,18,.96),rgba(8,11,18,.6) 48%,rgba(8,11,18,.12)),linear-gradient(0deg,#080b12 0%,transparent 55%),url("${movie.backdropPath}")`
+      : "linear-gradient(120deg,#451a2b 0%,#1e293b 48%,#080b12 100%)";
+    if (!movie.backdropPath) $("#heroOverview").textContent = movie.overview || "Una película seleccionada para ti por StreamFlix AI.";
+  }
+  let users = [], charts = {}, onboardingGenres = [], onboardingRatings = {}, onboardingSamples = [];
+  let currentRecommendations = [], currentMovie = null, catalogGenre = "", catalogQuery = "", catalogPage = 0;
+  let catalogInitialized = false, catalogGenres = [], catalogCarousels = {};
+  const TmdbEmpty = {posterPath:null,backdropPath:null,overview:"",runtime:null};
+  const movieCache = new Map(), tmdbCache = new Map(), movieRequests = new Map();
+  let catalogSearchTimer;
+  const posterObserver = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      const card = entry.target;
+      posterObserver.unobserve(card);
+      loadPoster(card);
+    });
+  }, {rootMargin:"180px"});
+
+  document.querySelectorAll(".tab").forEach(button => button.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(tab => tab.classList.toggle("active", tab === button));
+    document.querySelectorAll(".tab-panel").forEach(panel => panel.classList.toggle("hidden", panel.id !== button.dataset.tab));
+    if (button.dataset.tab === "dashboard") loadDashboard();
+    if (button.dataset.tab === "catalog") loadCatalog();
+  }));
+  $("#userSelect").addEventListener("change", () => loadRecommendations());
+
+  function renderHistory(history) {
+    $("#history").innerHTML = history.length ? history.map(item => `<div class="min-w-44 rounded-xl border border-white/10 bg-white/[.03] p-3"><p class="line-clamp-1 text-sm font-semibold">${escapeHtml(item.title)}</p><p class="mt-2 text-xs text-slate-500">${item.year || "Año desconocido"} · ${escapeHtml((item.genres || []).slice(0,2).join(" / "))}</p><p class="mt-2 text-xs text-amber-300">★ ${Number(item.rating).toFixed(1)}</p></div>`).join("") : '<p class="text-sm text-slate-500">Sin historial disponible.</p>';
+  }
+  function movieCard(movie, index, hybrid) {
+    const percent = scorePct(movie.score);
+    const genres = (movie.genres || []).slice(0, 3).map(genre => `<span class="rounded-full bg-white/[.06] px-2 py-1 text-[10px] text-slate-300">${escapeHtml(genre)}</span>`).join("");
+    const links = `${movie.imdbUrl ? `<a target="_blank" rel="noopener noreferrer" href="${escapeHtml(movie.imdbUrl)}" class="text-xs text-rose-300 hover:text-rose-200">IMDb ↗</a>` : ""}${movie.tmdbUrl ? `<a target="_blank" rel="noopener noreferrer" href="${escapeHtml(movie.tmdbUrl)}" class="text-xs text-sky-300 hover:text-sky-200">TMDB ↗</a>` : ""}`;
+    return `<article class="movie-card rounded-2xl p-4"><div class="flex gap-3"><div class="grid h-10 w-10 shrink-0 place-items-center rounded-xl ${hybrid ? "bg-rose-500/15 text-rose-300" : "bg-slate-700/50 text-slate-300"} text-sm font-bold">${String(index+1).padStart(2,"0")}</div><div class="min-w-0 flex-1"><div class="flex items-start justify-between gap-2"><div><h3 class="font-semibold leading-snug">${escapeHtml(movie.title)}</h3><p class="mt-1 text-xs text-slate-500">${movie.year || "Año desconocido"}</p></div><span class="rounded-full ${hybrid ? "bg-rose-500/15 text-rose-300" : "bg-slate-700/60 text-slate-300"} px-2.5 py-1 text-xs font-bold">${percent}</span></div><div class="mt-3 flex flex-wrap gap-1.5">${genres}</div><div class="mt-3 flex flex-wrap items-center justify-between gap-2"><div class="flex gap-3">${links}</div><div class="flex items-center gap-1" aria-label="Calificar película">${[1,2,3,4,5].map(value=>`<button class="rate-movie text-lg leading-none text-slate-500 transition hover:scale-110 hover:text-amber-300" data-movie-id="${movie.movieId}" data-rating="${value}" title="Calificar ${value} estrellas" aria-label="Calificar ${value} estrellas">★</button>`).join("")}</div></div><div class="mt-2 flex items-center justify-between">${hybrid ? `<button class="explanation text-xs text-slate-400 hover:text-white" data-explanation="${escapeHtml(movie.explanation)}">Ver explicación árbol IA</button>` : ""}<p class="rating-status text-right text-xs text-slate-500"></p></div><p class="explanation-text mt-2 hidden rounded-lg bg-black/20 p-2 text-xs leading-5 text-slate-300">${escapeHtml(movie.explanation)}</p></div></div></article>`;
+  }
+  async function loadRecommendations() {
+    const userId = $("#userSelect").value;
+    if (!userId) return;
+    $("#recommendationError").classList.add("hidden");
+    $("#recommendationRows").innerHTML = '<p class="text-sm text-slate-500">Calculando recomendaciones…</p>';
+    try {
+      const [comparison, user] = await Promise.all([
+        api(`/api/recommendations/${userId}?limit=12`),
+        Promise.resolve(users.find(item => item.userId === Number(userId)))
+      ]);
+      renderHistory(user?.history || []);
+      $("#userMeta").textContent = `${user?.name || `Usuario ${userId}`} · ${user?.ratingCount || 0} valoraciones · promedio ${Number(user?.averageRating || 0).toFixed(2)}`;
+      $("#modeBadge").textContent = comparison.mode || user?.mode || "Modelo Híbrido Activo";
+      $("#modeBadge").classList.remove("hidden");
+      currentRecommendations = comparison.hybrid || [];
+      rememberMovies([...(comparison.hybrid || []), ...(comparison.baseline || []), ...(user?.history || [])]);
+      const history = (user?.history || []).map(item => ({...item, score:(Number(item.rating)||0)/5, averageRating:item.rating}));
+      $("#recommendationRows").innerHTML = [
+        renderCarouselRow("🔥 Top Recomendado por IA para ti", comparison.hybrid, "hybrid-carousel"),
+        renderCarouselRow("📊 Tendencias Globales (Sistema Anterior Baseline)", comparison.baseline, "baseline-carousel", "Score"),
+        renderCarouselRow("🎬 Tu historial reciente", history, "history-carousel", "Ranking")
+      ].join("");
+      $("#history").innerHTML = "";
+      registerPosterCards($("#recommendationRows"));
+      const heroMovie = currentRecommendations[0];
+      if (heroMovie) {
+        updateHero(heroMovie);
+        const detail = await api(`/api/movies/${heroMovie.movieId}/tmdb`).catch(() => TmdbEmpty);
+        Object.assign(heroMovie, detail);
+        updateHero(heroMovie);
+      } else updateHero(null);
+    } catch (error) {
+      $("#recommendationError").textContent = `No se pudieron cargar las recomendaciones: ${error.message}`;
+      $("#recommendationError").classList.remove("hidden");
+      $("#recommendationRows").innerHTML = "";
+    }
+  }
+  async function loadUsers() {
+    users = await api("/api/users");
+    $("#userSelect").innerHTML = users.map(user => `<option value="${user.userId}">${escapeHtml(user.name || `Usuario ${user.userId}`)} · ${user.ratingCount} ratings</option>`).join("");
+    if (users.length) await loadRecommendations();
+  }
+  const genreLabels = {Action:"Acción", "Sci-Fi":"Ciencia ficción", Comedy:"Comedias", Drama:"Drama", Thriller:"Thrillers", Animation:"Animación"};
+  async function loadCatalog() {
+    try {
+      if (!catalogInitialized) {
+        const data = await api("/api/movies/genres");
+        catalogGenres = data.genres || [];
+        catalogCarousels = data.carousels || {};
+        catalogInitialized = true;
+        $("#catalogGenreChips").innerHTML = ["", ...catalogGenres].map(genre => `<button class="catalog-genre shrink-0 rounded-full border px-4 py-2 text-xs font-semibold transition ${genre === catalogGenre ? "border-rose-500 bg-rose-600 text-white" : "border-white/10 bg-white/[.03] text-slate-300 hover:border-white/30"}" data-genre="${escapeHtml(genre)}">${genre ? escapeHtml(genreLabels[genre] || genre) : "Todos"}</button>`).join("");
+        document.querySelectorAll(".catalog-genre").forEach(button => button.addEventListener("click", () => {
+          catalogGenre = button.dataset.genre;
+          document.querySelectorAll(".catalog-genre").forEach(chip => {
+            const active = chip.dataset.genre === catalogGenre;
+            chip.className = `catalog-genre shrink-0 rounded-full border px-4 py-2 text-xs font-semibold transition ${active ? "border-rose-500 bg-rose-600 text-white" : "border-white/10 bg-white/[.03] text-slate-300 hover:border-white/30"}`;
+          });
+          catalogQuery = $("#catalogSearch").value.trim();
+          catalogPage = 0;
+          updateCatalogView();
+        }));
+      }
+      updateCatalogView();
+    } catch (error) {
+      $("#catalogError").textContent = `No se pudo cargar el catálogo: ${error.message}`;
+      $("#catalogError").classList.remove("hidden");
+    }
+  }
+  function updateCatalogView() {
+    const filtered = Boolean(catalogGenre || catalogQuery);
+    $("#catalogCarousels").classList.toggle("hidden", filtered);
+    $("#catalogSearchResults").classList.toggle("hidden", !filtered);
+    $("#catalogError").classList.add("hidden");
+    if (!filtered) {
+      const choices = [
+        ["Acción: grandes aventuras", "Action"],
+        ["Ciencia ficción y mundos futuros", "Sci-Fi"],
+        ["Comedias populares", "Comedy"],
+        ["Thrillers recomendados", "Thriller"]
+      ].filter(([,genre]) => catalogCarousels[genre]);
+      $("#catalogCarousels").innerHTML = choices.map(([title,genre]) => {
+        const items = catalogCarousels[genre] || [];
+        rememberMovies(items);
+        return renderCarouselRow(title, items, `genre-${genre.replace(/[^a-z0-9]/gi,"-")}`, "Ranking");
+      }).join("");
+      registerPosterCards($("#catalogCarousels"));
+      return;
+    }
+    $("#catalogResultsTitle").textContent = catalogQuery ? `Resultados para “${catalogQuery}”` : (genreLabels[catalogGenre] || catalogGenre);
+    loadCatalogPage(true);
+  }
+  async function loadCatalogPage(reset) {
+    if (reset) {
+      catalogPage = 0;
+      $("#catalogGrid").innerHTML = "";
+    }
+    const button = $("#catalogLoadMore");
+    button.disabled = true;
+    button.textContent = "Cargando…";
+    try {
+      const params = new URLSearchParams({genre:catalogGenre,query:catalogQuery,page:String(catalogPage),size:"24"});
+      const response = await api(`/api/movies/catalog?${params}`);
+      rememberMovies(response.items || []);
+      $("#catalogGrid").insertAdjacentHTML("beforeend", (response.items || []).map((movie,index) => posterCard(movie,catalogPage*24+index)).join(""));
+      registerPosterCards($("#catalogGrid"));
+      $("#catalogResultCount").textContent = `${response.totalElements} películas`;
+      catalogPage++;
+      button.classList.toggle("hidden", !response.hasMore);
+      button.textContent = "Cargar más";
+    } catch (error) {
+      $("#catalogError").textContent = `No se pudo filtrar el catálogo: ${error.message}`;
+      $("#catalogError").classList.remove("hidden");
+    } finally { button.disabled = false; }
+  }
+  $("#catalogSearch").addEventListener("input", () => {
+    clearTimeout(catalogSearchTimer);
+    catalogSearchTimer = setTimeout(() => {
+      catalogQuery = $("#catalogSearch").value.trim();
+      updateCatalogView();
+    }, 250);
+  });
+  $("#catalogLoadMore").addEventListener("click", () => loadCatalogPage(false));
+  async function openMovieDetail(movieId, explanation = "") {
+    const movie = movieCache.get(Number(movieId));
+    if (!movie) return;
+    currentMovie = {...movie, explanation};
+    $("#movieDetailModal").classList.remove("hidden");
+    $("#movieDetailModal").classList.add("flex");
+    $("#detailTitle").textContent = movie.title;
+    $("#detailPosterFallback").textContent = movie.title;
+    $("#detailPosterFallback").classList.remove("hidden");
+    $("#detailPoster").style.backgroundImage = "";
+    $("#detailBackdrop").style.backgroundImage = "";
+    $("#detailMeta").textContent = [movie.year, movie.runtime ? `${movie.runtime} min` : null,
+      movie.averageRating ? `★ ${Number(movie.averageRating).toFixed(1)}` : null].filter(Boolean).join(" · ");
+    $("#detailOverview").textContent = "Cargando sinopsis…";
+    $("#detailGenres").innerHTML = (movie.genres || []).map(genre=>`<span class="rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300">${escapeHtml(genre)}</span>`).join("");
+    $("#detailExplanation").classList.toggle("hidden", !explanation);
+    $("#detailExplanationText").textContent = explanation;
+    $("#detailRatingStatus").textContent = "";
+    const imdb = movie.imdbUrl ? `<a target="_blank" rel="noopener noreferrer" href="${escapeHtml(movie.imdbUrl)}" class="text-sm text-rose-300 hover:text-rose-200">IMDb ↗</a>` : "";
+    const tmdbLink = movie.tmdbUrl ? `<a target="_blank" rel="noopener noreferrer" href="${escapeHtml(movie.tmdbUrl)}" class="text-sm text-sky-300 hover:text-sky-200">TMDB ↗</a>` : "";
+    $("#detailLinks").innerHTML = imdb + tmdbLink;
+    $("#detailRatingStars").innerHTML = [1,2,3,4,5].map(value=>`<button class="detail-rate text-3xl text-slate-600 transition hover:scale-110 hover:text-amber-300" data-rating="${value}" aria-label="Calificar ${value} estrellas">★</button>`).join("");
+    document.querySelectorAll(".detail-rate").forEach(button => button.addEventListener("click", () => submitRating(Number(movieId), Number(button.dataset.rating), $("#detailRatingStatus"))));
+    $("#detailTreeButton").onclick = () => {
+      closeMovieDetail();
+      const tab = document.querySelector('.tab[data-tab="tree"]');
+      tab.click();
+      $("#movieSearch").value = movie.title;
+      searchMovies().then(() => {
+        const option = [...$("#movieSelect").options].find(item => Number(item.value) === Number(movieId));
+        if (option) $("#movieSelect").value = option.value;
+        loadChain();
+      });
+    };
+    try {
+      let details = tmdbCache.get(Number(movieId));
+      if (!details) {
+        details = await api(`/api/movies/${movieId}/tmdb`);
+        tmdbCache.set(Number(movieId), details);
+      }
+      if (!$("#movieDetailModal").classList.contains("hidden") && currentMovie?.movieId === movie.movieId) {
+        $("#detailOverview").textContent = details.overview || "No hay sinopsis disponible en TMDB.";
+        $("#detailMeta").textContent = [movie.year, details.runtime ? `${details.runtime} min` : null,
+          movie.averageRating ? `★ ${Number(movie.averageRating).toFixed(1)}` : null].filter(Boolean).join(" · ");
+        $("#detailBackdrop").style.backgroundImage = details.backdropPath ? `url("${details.backdropPath}")` : "";
+        $("#detailPoster").style.backgroundImage = details.posterPath
+          ? `linear-gradient(0deg,rgba(0,0,0,.25),transparent 40%),url("${details.posterPath}")`
+          : "";
+        $("#detailPosterFallback").classList.toggle("hidden", Boolean(details.posterPath));
+      }
+    } catch (error) {
+      $("#detailOverview").textContent = "No se pudieron cargar detalles de TMDB.";
+    }
+  }
+  function closeMovieDetail() {
+    $("#movieDetailModal").classList.add("hidden");
+    $("#movieDetailModal").classList.remove("flex");
+  }
+  $("#closeMovieDetail").addEventListener("click", closeMovieDetail);
+  $("#movieDetailModal").addEventListener("click", event => { if (event.target === $("#movieDetailModal")) closeMovieDetail(); });
+  document.addEventListener("click", event => {
+    const rateButton = event.target.closest(".poster-rate");
+    if (rateButton) {
+      event.stopPropagation();
+      submitRating(Number(rateButton.dataset.movieId), Number(rateButton.dataset.rating));
+      return;
+    }
+    const card = event.target.closest(".poster-card");
+    if (card) {
+      openMovieDetail(Number(card.dataset.movieId), currentRecommendations.find(movie => movie.movieId === Number(card.dataset.movieId))?.explanation || "");
+      return;
+    }
+    const arrow = event.target.closest(".carousel-arrow");
+    if (arrow) {
+      const target = document.getElementById(arrow.dataset.target);
+      if (target) target.scrollBy({left:Number(arrow.dataset.direction)*Math.max(300,target.clientWidth*.8),behavior:"smooth"});
+    }
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") closeMovieDetail();
+    if ((event.key === "Enter" || event.key === " ") && event.target.matches(".poster-card")) {
+      event.preventDefault();
+      openMovieDetail(Number(event.target.dataset.movieId));
+    }
+  });
+  $("#heroExplain").addEventListener("click", () => currentMovie && openMovieDetail(currentMovie.movieId,currentMovie.explanation || ""));
+  $("#heroRate").addEventListener("click", () => currentMovie && openMovieDetail(currentMovie.movieId,currentMovie.explanation || ""));
+  async function submitRating(movieId, rating, statusElement) {
+    const userId = $("#userSelect").value;
+    if (!userId) return;
+    if (statusElement) statusElement.textContent = "Guardando valoración…";
+    try {
+      const updated = await api(`/api/users/${userId}/rate`, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({movieId,rating})});
+      const user = users.find(item => item.userId === Number(userId));
+      if (user) Object.assign(user,{history:updated.history,ratingCount:updated.ratingCount,averageRating:updated.averageRating,mode:updated.mode});
+      if (statusElement) statusElement.textContent = `¡Gracias! Tu valoración: ${rating}/5`;
+      await loadRecommendations();
+      if (!$("#catalog").classList.contains("hidden") && (catalogGenre || catalogQuery)) loadCatalogPage(true);
+    } catch (error) {
+      if (statusElement) statusElement.textContent = `No se pudo guardar: ${error.message}`;
+    }
+  }
+  function closeOnboarding() {
+    $("#onboardingModal").classList.add("hidden");
+    $("#onboardingModal").classList.remove("flex");
+  }
+  function showOnboardingStep(step) {
+    $("#onboardingStep1").classList.toggle("hidden", step !== 1);
+    $("#onboardingStep2").classList.toggle("hidden", step !== 2);
+    $("#onboardingStepLabel").textContent = step === 1 ? "Paso 1 de 2 · Géneros favoritos" : "Paso 2 de 2 · Valoraciones opcionales";
+  }
+  function renderOnboardingGenres(genres) {
+    $("#onboardingGenres").innerHTML = genres.map(genre => `<button type="button" class="genre-chip rounded-full border px-3 py-2 text-sm transition ${onboardingGenres.includes(genre) ? "border-rose-500 bg-rose-500/15 text-rose-200" : "border-white/10 bg-white/[.03] text-slate-300 hover:border-white/30"}" data-genre="${escapeHtml(genre)}">${escapeHtml(genre)}</button>`).join("");
+    $("#genreSelectionCount").textContent = `${onboardingGenres.length} / 4`;
+    document.querySelectorAll(".genre-chip").forEach(button => button.addEventListener("click", () => {
+      const genre = button.dataset.genre;
+      if (onboardingGenres.includes(genre)) onboardingGenres = onboardingGenres.filter(item => item !== genre);
+      else if (onboardingGenres.length < 4) onboardingGenres.push(genre);
+      renderOnboardingGenres(genres);
+    }));
+  }
+  function renderOnboardingMovies(movies) {
+    $("#onboardingMovieList").innerHTML = movies.map(movie => {
+      const chosen = Number(onboardingRatings[movie.movieId] || 0);
+      return `<article class="rounded-xl border border-white/10 bg-white/[.03] p-3"><div class="flex items-start justify-between gap-2"><div><p class="text-sm font-semibold">${escapeHtml(movie.title)}</p><p class="mt-1 text-[11px] text-slate-500">${movie.year || "Año desconocido"} · ${escapeHtml((movie.genres || []).slice(0,2).join(" / "))}</p></div><span class="text-[10px] text-slate-500">${movie.ratingCount ? `${movie.ratingCount} ratings` : ""}</span></div><div class="mt-2 flex items-center gap-1"><span class="mr-1 text-[11px] text-slate-500">Tu rating</span>${[1,2,3,4,5].map(value=>`<button type="button" class="onboarding-star text-xl leading-none ${value<=chosen?"text-amber-300":"text-slate-600"} hover:text-amber-200" data-movie-id="${movie.movieId}" data-rating="${value}" aria-label="Calificar ${value} estrellas">★</button>`).join("")}${chosen?`<button type="button" class="clear-onboarding-rating ml-auto text-[11px] text-slate-500 hover:text-white" data-movie-id="${movie.movieId}">Quitar</button>`:""}</div></article>`;
+    }).join("") || '<p class="text-sm text-slate-500">No encontramos películas con esa búsqueda.</p>';
+    document.querySelectorAll(".onboarding-star").forEach(button => button.addEventListener("click", () => {
+      onboardingRatings[button.dataset.movieId] = Number(button.dataset.rating);
+      renderOnboardingMovies(movies);
+    }));
+    document.querySelectorAll(".clear-onboarding-rating").forEach(button => button.addEventListener("click", () => {
+      delete onboardingRatings[button.dataset.movieId];
+      renderOnboardingMovies(movies);
+    }));
+  }
+  async function openOnboarding() {
+    onboardingGenres = [];
+    onboardingRatings = {};
+    $("#newUserName").value = "";
+    $("#onboardingError1").classList.add("hidden");
+    $("#onboardingError2").classList.add("hidden");
+    $("#onboardingMovieSearch").value = "";
+    showOnboardingStep(1);
+    $("#onboardingModal").classList.remove("hidden");
+    $("#onboardingModal").classList.add("flex");
+    try {
+      const samples = await api("/api/movies/onboarding-samples");
+      onboardingSamples = samples.movies;
+      renderOnboardingGenres(samples.genres);
+      renderOnboardingMovies(onboardingSamples);
+    } catch (error) {
+      $("#onboardingError1").textContent = `No se pudieron cargar las opciones: ${error.message}`;
+      $("#onboardingError1").classList.remove("hidden");
+    }
+  }
+  $("#openOnboarding").addEventListener("click", openOnboarding);
+  $("#closeOnboarding").addEventListener("click", closeOnboarding);
+  $("#onboardingModal").addEventListener("click", event => { if (event.target === $("#onboardingModal")) closeOnboarding(); });
+  $("#toOnboardingStep2").addEventListener("click", () => {
+    const error = $("#onboardingError1");
+    if (!$("#newUserName").value.trim()) { error.textContent = "Escribe un nombre para tu perfil."; error.classList.remove("hidden"); return; }
+    if (onboardingGenres.length < 1 || onboardingGenres.length > 4) { error.textContent = "Selecciona entre 1 y 4 géneros favoritos."; error.classList.remove("hidden"); return; }
+    error.classList.add("hidden");
+    showOnboardingStep(2);
+  });
+  $("#backOnboardingStep1").addEventListener("click", () => showOnboardingStep(1));
+  let onboardingSearchTimer;
+  $("#onboardingMovieSearch").addEventListener("input", () => {
+    clearTimeout(onboardingSearchTimer);
+    onboardingSearchTimer = setTimeout(async () => {
+      const query = $("#onboardingMovieSearch").value.trim();
+      if (!query) { renderOnboardingMovies(onboardingSamples); return; }
+      try { renderOnboardingMovies(await api(`/api/movies?q=${encodeURIComponent(query)}&limit=24`)); }
+      catch (error) { $("#onboardingError2").textContent = error.message; $("#onboardingError2").classList.remove("hidden"); }
+    }, 250);
+  });
+  $("#saveOnboarding").addEventListener("click", async () => {
+    const button = $("#saveOnboarding"), error = $("#onboardingError2");
+    button.disabled = true;
+    button.textContent = "Creando perfil…";
+    error.classList.add("hidden");
+    try {
+      const created = await api("/api/users/onboarding", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({name:$("#newUserName").value.trim(),favoriteGenres:onboardingGenres,initialRatings:onboardingRatings})
+      });
+      const user = {userId:created.userId,name:created.name,ratingCount:created.ratingCount,averageRating:created.averageRating,history:created.history,mode:created.mode};
+      users.push(user);
+      $("#userSelect").insertAdjacentHTML("beforeend", `<option value="${user.userId}">${escapeHtml(user.name)} · ${user.ratingCount} ratings</option>`);
+      $("#userSelect").value = String(user.userId);
+      closeOnboarding();
+      await loadRecommendations();
+    } catch (exception) {
+      error.textContent = `No se pudo crear el perfil: ${exception.message}`;
+      error.classList.remove("hidden");
+    } finally {
+      button.disabled = false;
+      button.textContent = "Crear perfil y ver recomendaciones";
+    }
+  });
+  async function rateMovie(button) {
+    const userId = $("#userSelect").value;
+    if (!userId) return;
+    const card = button.closest(".movie-card");
+    card.querySelectorAll(".rate-movie").forEach(star => { star.disabled = true; });
+    card.querySelector(".rating-status").textContent = "Actualizando perfil…";
+    try {
+      const updated = await api(`/api/users/${userId}/rate`, {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({movieId:Number(button.dataset.movieId),rating:Number(button.dataset.rating)})
+      });
+      const user = users.find(item => item.userId === Number(userId));
+      if (user) Object.assign(user, {history:updated.history,ratingCount:updated.ratingCount,averageRating:updated.averageRating,mode:updated.mode});
+      await loadRecommendations();
+    } catch (error) {
+      card.querySelector(".rating-status").textContent = `Error: ${error.message}`;
+      card.querySelectorAll(".rate-movie").forEach(star => { star.disabled = false; });
+    }
+  }
+  async function searchMovies() {
+    const query = $("#movieSearch").value.trim();
+    const movies = await api(`/api/movies?limit=150&q=${encodeURIComponent(query)}`);
+    $("#movieSelect").innerHTML = movies.map(movie => `<option value="${movie.movieId}">${escapeHtml(movie.title)}${movie.year ? ` (${movie.year})` : ""}</option>`).join("");
+    if (movies.length) await loadChain();
+  }
+  function renderChain(node) {
+    if (!node || !node.movieId) return "";
+    const children = (node.children || []).map(renderChain).join("");
+    return `<div class="tree-node"><div class="rounded-xl border border-white/10 bg-white/[.03] p-4"><div class="flex flex-wrap items-center justify-between gap-2"><div><p class="font-semibold">${escapeHtml(node.title)} ${node.year ? `<span class="text-slate-500">(${node.year})</span>` : ""}</p><p class="mt-1 text-xs text-slate-500">Movie ID ${node.movieId}</p></div><span class="rounded-full bg-rose-500/10 px-2.5 py-1 text-xs text-rose-300">Similitud ${Math.round((node.similarity || 0)*100)}%</span></div></div>${children}</div>`;
+  }
+  async function loadChain() {
+    const id = $("#movieSelect").value;
+    if (!id) return;
+    $("#chainRoot").innerHTML = '<p class="text-slate-500">Construyendo ramas…</p>';
+    try { $("#chainRoot").innerHTML = renderChain(await api(`/api/recommendations/chain/${id}`)); }
+    catch (error) { $("#chainRoot").textContent = `No se pudo construir el árbol: ${error.message}`; }
+  }
+  $("#movieSearchButton").addEventListener("click", () => searchMovies().catch(error => $("#chainRoot").textContent = error.message));
+  $("#movieSelect").addEventListener("change", loadChain);
+
+  function chart(id, config) {
+    if (charts[id]) charts[id].destroy();
+    charts[id] = new Chart(document.getElementById(id), config);
+  }
+  async function loadDashboard() {
+    try {
+      const metrics = await api("/api/analytics/evaluation");
+      if (!metrics.ready) {
+        $("#metricCards").innerHTML = '<p class="text-sm text-slate-400">La evaluación de 5 folds está ejecutándose en segundo plano…</p>';
+        window.setTimeout(() => loadDashboard(), 2000);
+        return;
+      }
+      const baseline = metrics.baseline || {}, hybrid = metrics.hybrid || {};
+      $("#metricCards").innerHTML = [
+        ["RMSE · Baseline / IA", `${Number(baseline.rmse || 0).toFixed(3)} / ${Number(hybrid.rmse || 0).toFixed(3)}`],
+        ["MAE · Baseline / IA", `${Number(baseline.mae || 0).toFixed(3)} / ${Number(hybrid.mae || 0).toFixed(3)}`],
+        ["Precisión del árbol", `${(Number(metrics.treeAccuracy || 0)*100).toFixed(1)}%`],
+        ["Ejecución Baseline / IA", `${Number(baseline.executionTimeMs || 0).toFixed(1)} / ${Number(hybrid.executionTimeMs || 0).toFixed(1)} ms`],
+        ["Cross-validation", `${metrics.folds || 5} folds · ${metrics.sampleSize || 0} ratings`]
+      ].map(([label,value]) => `<div class="panel rounded-2xl p-4"><p class="text-xs text-slate-500">${label}</p><p class="mt-2 text-xl font-bold">${value}</p></div>`).join("");
+      const options = {responsive:true,plugins:{legend:{labels:{color:"#cbd5e1"}}},scales:{x:{ticks:{color:"#94a3b8"},grid:{color:"rgba(148,163,184,.1)"}},y:{ticks:{color:"#94a3b8"},grid:{color:"rgba(148,163,184,.1)"}}}};
+      chart("qualityChart",{type:"bar",data:{labels:["RMSE ↓","MAE ↓","Precision@10 ↑","Recall@10 ↑"],datasets:[{label:"Baseline",data:[baseline.rmse,baseline.mae,baseline.precisionAt10,baseline.recallAt10],backgroundColor:"#64748b"},{label:"Modelo híbrido IA",data:[hybrid.rmse,hybrid.mae,hybrid.precisionAt10,hybrid.recallAt10],backgroundColor:"#e11d48"}]},options});
+      const importance = metrics.featureImportance || {};
+      chart("featureChart",{type:"bar",data:{labels:Object.keys(importance),datasets:[{label:"Importancia normalizada",data:Object.values(importance),backgroundColor:"#fb7185",borderRadius:7}]},options});
+      const correlations = metrics.correlations?.genreRatingAverages || {};
+      const topGenres = Object.entries(correlations).sort((a,b)=>b[1]-a[1]).slice(0,12);
+      chart("genreChart",{type:"bar",data:{labels:topGenres.map(([genre])=>genre),datasets:[{label:"Rating promedio",data:topGenres.map(([,value])=>value),backgroundColor:"#38bdf8",borderRadius:7}]},options});
+      await loadFeedbackSummary();
+    } catch (error) {
+      $("#metricCards").innerHTML = `<p class="text-sm text-rose-300">No se pudieron cargar las métricas: ${escapeHtml(error.message)}</p>`;
+    }
+  }
+  async function loadFeedbackSummary() {
+    const summary = await api("/api/feedback/summary");
+    $("#feedbackAverage").textContent = `${Number(summary.averageScore).toFixed(1)} ★ · ${summary.count} respuestas`;
+  }
+  $("#feedbackForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const status = $("#feedbackStatus");
+    status.textContent = "Enviando…";
+    try {
+      await api("/api/feedback",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({score:Number($("#feedbackScore").value),comment:$("#feedbackComment").value})});
+      $("#feedbackComment").value = "";
+      status.textContent = "¡Gracias! Tu respuesta se guardó.";
+      await loadFeedbackSummary();
+    } catch (error) { status.textContent = `No se pudo guardar: ${error.message}`; }
+  });
+  loadUsers().catch(error => {
+    $("#userMeta").textContent = `No se pudieron cargar los usuarios: ${error.message}`;
+  });
+  searchMovies().catch(error => { $("#chainRoot").textContent = error.message; });
+</script>
+</body>
+</html>
